@@ -18,7 +18,7 @@ jobs:
       - name: Install live-build & dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y live-build debootstrap xorriso squashfs-tools
+          sudo apt-get install -y live-build debootstrap xorriso squashfs-tools librsvg2-bin
 
       - name: Setup Rust & musl target
         uses: dtolnay/rust-toolchain@stable
@@ -68,8 +68,9 @@ jobs:
           cp /tmp/psh/target/x86_64-unknown-linux-musl/release/psh config/includes.chroot/usr/local/bin/psh
           chmod +x config/includes.chroot/usr/local/bin/psh
 
-          # Custom Plymouth theme (PulseOS by CyberSlayerCorpz)
+          # Custom Plymouth theme (PulseOS by CyberSlayerCorpz + CSC logo)
           mkdir -p config/includes.chroot/usr/share/plymouth/themes/pulseos
+          rsvg-convert -w 128 -h 128 "${{ github.workspace }}/assets/csc-logo.svg" -o config/includes.chroot/usr/share/plymouth/themes/pulseos/logo.png
           cat << 'EOF' > config/includes.chroot/usr/share/plymouth/themes/pulseos/pulseos.plymouth
           [Plymouth Theme]
           Name=PulseOS
@@ -85,20 +86,26 @@ jobs:
           Window.SetBackgroundTopColor(0.05, 0.05, 0.08);
           Window.SetBackgroundBottomColor(0.02, 0.02, 0.04);
 
-          title_image = Image.Text("PulseOS", 0.0, 0.9, 1.0, 1.0, "Sans Bold 36");
-          subtitle_image = Image.Text("CyberSlayerCorpz", 0.7, 0.4, 1.0, 1.0, "Sans 16");
+          logo_image = Image("logo.png");
+          logo_sprite = Sprite(logo_image);
+          logo_sprite.SetX(Window.GetWidth() / 2 - logo_image.GetWidth() / 2);
+          logo_sprite.SetY(Window.GetHeight() / 2 - logo_image.GetHeight() - 20);
+
+          title_image = Image.Text("PulseOS", 0.0, 0.9, 1.0, 1.0, "Sans Bold 32");
+          subtitle_image = Image.Text("CyberSlayerCorpz", 0.7, 0.4, 1.0, 1.0, "Sans 14");
 
           title_sprite = Sprite(title_image);
           title_sprite.SetX(Window.GetWidth() / 2 - title_image.GetWidth() / 2);
-          title_sprite.SetY(Window.GetHeight() / 2 - title_image.GetHeight());
+          title_sprite.SetY(Window.GetHeight() / 2);
 
           sub_sprite = Sprite(subtitle_image);
           sub_sprite.SetX(Window.GetWidth() / 2 - subtitle_image.GetWidth() / 2);
-          sub_sprite.SetY(Window.GetHeight() / 2 + 12);
+          sub_sprite.SetY(Window.GetHeight() / 2 + 44);
           EOF
 
-          # Custom Calamares Installer Branding (PulseOS / CyberSlayerCorpz)
+          # Custom Calamares Installer Branding (PulseOS / CyberSlayerCorpz + CSC logo)
           mkdir -p config/includes.chroot/etc/calamares/branding/pulseos
+          rsvg-convert -w 128 -h 128 "${{ github.workspace }}/assets/csc-logo.svg" -o config/includes.chroot/etc/calamares/branding/pulseos/logo.png
           cat << 'EOF' > config/includes.chroot/etc/calamares/branding/pulseos/branding.desc
           ---
           componentName: pulseos
@@ -112,6 +119,9 @@ jobs:
               bootloaderEntryName: "PulseOS"
               productUrl:          "https://github.com/tanzeemrockz/PulseOS"
               supportUrl:          "https://github.com/tanzeemrockz/PulseOS/issues"
+          images:
+              productLogo:         "logo.png"
+              productIcon:         "logo.png"
           style:
              sidebarBackground:    "#0d0d14"
              sidebarText:          "#ffffff"
