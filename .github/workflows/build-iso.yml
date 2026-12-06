@@ -70,7 +70,7 @@ jobs:
 
           # Custom Plymouth theme (PulseOS by CyberSlayerCorpz + CSC logo)
           mkdir -p config/includes.chroot/usr/share/plymouth/themes/pulseos
-          rsvg-convert -w 128 -h 128 "${{ github.workspace }}/assets/csc-logo.svg" -o config/includes.chroot/usr/share/plymouth/themes/pulseos/logo.png
+          rsvg-convert -w 128 -h 128 "${{ github.workspace }}/assets/pulseos-logo.svg" -o config/includes.chroot/usr/share/plymouth/themes/pulseos/logo.png
           cat << 'EOF' > config/includes.chroot/usr/share/plymouth/themes/pulseos/pulseos.plymouth
           [Plymouth Theme]
           Name=PulseOS
@@ -105,7 +105,7 @@ jobs:
 
           # Custom Calamares Installer Branding (PulseOS / CyberSlayerCorpz + CSC logo)
           mkdir -p config/includes.chroot/etc/calamares/branding/pulseos
-          rsvg-convert -w 128 -h 128 "${{ github.workspace }}/assets/csc-logo.svg" -o config/includes.chroot/etc/calamares/branding/pulseos/logo.png
+          rsvg-convert -w 128 -h 128 "${{ github.workspace }}/assets/pulseos-logo.svg" -o config/includes.chroot/etc/calamares/branding/pulseos/logo.png
           cat << 'EOF' > config/includes.chroot/etc/calamares/branding/pulseos/branding.desc
           ---
           componentName: pulseos
@@ -125,7 +125,7 @@ jobs:
           style:
              sidebarBackground:    "#0d0d14"
              sidebarText:          "#ffffff"
-             sidebarTextSelect:    "#00e5ff"
+             sidebarTextSelect:    "#D96B27"
           EOF
 
           # Set psh as default shell, Plymouth theme, Calamares branding, & OS branding
