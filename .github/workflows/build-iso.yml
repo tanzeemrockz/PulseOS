@@ -1,4 +1,4 @@
-name: Build PulseOS ISO
+name: Build PulseOS GUI ISO
 
 on:
   push:
@@ -15,60 +15,74 @@ jobs:
       - name: Checkout PulseOS
         uses: actions/checkout@v4
 
-      - name: Install build dependencies
+      - name: Install live-build & dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y xorriso squashfs-tools grub-pc-bin grub-efi-amd64-bin mtools dosfstools curl
+          sudo apt-get install -y live-build debootstrap xorriso squashfs-tools
 
       - name: Setup Rust & musl target
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
 
-      - name: Clone & build psh (Pulse Shell) for Linux x86_64
+      - name: Build psh (Pulse Shell) for Linux x86_64
         run: |
           git clone https://github.com/tanzeemrockz/psh.git /tmp/psh
           cd /tmp/psh
           cargo build --release --target x86_64-unknown-linux-musl
 
-      - name: Build PulseOS rootfs & ISO
+      - name: Configure Debian Live (PulseOS + XFCE GUI)
         run: |
-          mkdir -p /tmp/pulseos/rootfs /tmp/pulseos/iso/boot/grub
-          curl -fsSL https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-minirootfs-3.20.3-x86_64.tar.gz -o /tmp/rootfs.tar.gz
-          sudo tar -xzf /tmp/rootfs.tar.gz -C /tmp/pulseos/rootfs
+          mkdir -p /tmp/pulseos-build
+          cd /tmp/pulseos-build
+          lb config \
+            --distribution bookworm \
+            --architectures amd64 \
+            --binary-images iso-hybrid \
+            --debian-installer none \
+            --archive-areas "main contrib non-free non-free-firmware"
 
-          # Install psh as default shell
-          sudo cp /tmp/psh/target/x86_64-unknown-linux-musl/release/psh /tmp/pulseos/rootfs/usr/local/bin/psh
-          sudo chmod +x /tmp/pulseos/rootfs/usr/local/bin/psh
-          echo "/usr/local/bin/psh" | sudo tee -a /tmp/pulseos/rootfs/etc/shells
-          sudo sed -i 's|/bin/sh|/usr/local/bin/psh|g' /tmp/pulseos/rootfs/etc/passwd
+          # Desktop GUI + Terminal + Browser + Core Tools
+          cat << 'EOF' > config/package-lists/pulseos.list.chroot
+          task-xfce-desktop
+          lightdm
+          xfce4-terminal
+          firefox-esr
+          git
+          curl
+          neofetch
+          network-manager
+          sudo
+          EOF
 
-          # PulseOS branding
-          cat << 'EOF' | sudo tee /tmp/pulseos/rootfs/etc/os-release
+          # Bake psh into /usr/local/bin/psh
+          mkdir -p config/includes.chroot/usr/local/bin
+          cp /tmp/psh/target/x86_64-unknown-linux-musl/release/psh config/includes.chroot/usr/local/bin/psh
+          chmod +x config/includes.chroot/usr/local/bin/psh
+
+          # Set psh as default shell & PulseOS branding
+          mkdir -p config/hooks/live
+          cat << 'EOF' > config/hooks/live/01-pulseos.hook.chroot
+          #!/bin/sh
+          echo "/usr/local/bin/psh" >> /etc/shells
+          chsh -s /usr/local/bin/psh user || true
+          cat << 'OSREL' > /etc/os-release
           NAME="PulseOS"
           ID=pulseos
-          VERSION_ID=0.1.0
+          VERSION_ID="0.1.0"
           PRETTY_NAME="PulseOS 0.1.0 (Pulse Shell Edition)"
+          OSREL
           EOF
+          chmod +x config/hooks/live/01-pulseos.hook.chroot
 
-          echo "Welcome to PulseOS — powered by psh (Pulse Shell)" | sudo tee /tmp/pulseos/rootfs/etc/motd
+      - name: Build PulseOS GUI ISO
+        run: |
+          cd /tmp/pulseos-build
+          sudo lb build
+          mv live-image-amd64.hybrid.iso "${{ github.workspace }}/pulseos-gui-x86_64.iso"
 
-          # Package squashfs
-          sudo mksquashfs /tmp/pulseos/rootfs /tmp/pulseos/iso/pulseos.squashfs -comp xz
-
-          # Minimal GRUB config
-          cat << 'EOF' > /tmp/pulseos/iso/boot/grub/grub.cfg
-          set timeout=3
-          set default=0
-          menuentry "PulseOS 0.1.0 (Live)" {
-              echo "Booting PulseOS..."
-          }
-          EOF
-
-          grub-mkrescue -o pulseos-x86_64.iso /tmp/pulseos/iso
-
-      - name: Upload PulseOS ISO Artifact
+      - name: Upload PulseOS GUI ISO
         uses: actions/upload-artifact@v4
         with:
-          name: pulseos-x86_64.iso
-          path: pulseos-x86_64.iso
+          name: pulseos-gui-x86_64.iso
+          path: pulseos-gui-x86_64.iso
